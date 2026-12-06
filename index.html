@@ -109,7 +109,7 @@
       var buildUrl = "Build";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/08afb7da1e8f9406ad153ec608083858.data.unityweb",
+        dataUrl: buildUrl + "/07c6dbc1cf56070dbf5f198d1de9dfd4.data.unityweb",
         frameworkUrl: buildUrl + "/3bb58753fbd9548e7847a5d16eb756c0.framework.js.unityweb",
         codeUrl: buildUrl + "/c2f6d90b7d79aa18f5f1bb4173a4dd06.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
@@ -129,6 +129,7 @@
       // A file over GitHub's limit of 100 MB is published in parts (scripts/web-build.sh publish writes Build/parts.json:
       // { "<file>": { "parts": [...], "bytes": n } }). The page loads the parts and gives the game the joined file. No
       // parts.json (a plain server, a smaller build): the game loads its files itself.
+      var joinedUrls = [];
       function joinParts(cfg) {
         return fetch(buildUrl + "/parts.json", { cache: "no-store" })
           .then(function (r) { return r.ok ? r.json() : {}; })
@@ -158,13 +159,14 @@
             return Promise.all(keys.map(function (key) {
               return Promise.all(parts[cfg[key].split("/").pop()].parts.map(getPart)).then(function (blobs) {
                 cfg[key] = URL.createObjectURL(new Blob(blobs));
+                joinedUrls.push(cfg[key]);
               });
             })).then(function () { return keys.length > 0; });
           });
       }
 
       var script = document.createElement("script");
-      script.src = buildUrl + "/3c448b961466599d06225a39645b4dbe.loader.js";
+      script.src = buildUrl + "/0c4a10114ce12ffddbdbbb137ecaf6c4.loader.js";
       script.onload = function () {
         joinParts(config).then(function (joined) {
           return createUnityInstance(canvas, config, function (progress) {
@@ -173,6 +175,8 @@
           });
         }).then(function (instance) {
           window.unityInstance = instance;
+          // The game has its files now: let the browser free the joined copies.
+          joinedUrls.forEach(function (url) { URL.revokeObjectURL(url); });
           document.getElementById("loading").style.display = "none";
           canvas.focus();
           if (params.get("mem") == "1") showMemory(instance);
