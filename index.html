@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Cat in Box Runner</title>
+    <!-- Not for search engines: the page is shared by its link only. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+    <meta name="googlebot" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <meta name="theme-color" content="#16120f">
+    <!-- "Add to Home Screen" opens the game with no browser bar. -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Cat Runner">
+    <link rel="manifest" href="manifest.webmanifest">
+    <style>
+      html, body {
+        margin: 0; padding: 0; width: 100%; height: 100%;
+        background: #16120f; color: #f3e9dc; overflow: hidden;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        /* No scroll, zoom, text selection or long-press menu: every touch goes to the game. */
+        touch-action: none; overscroll-behavior: none;
+        -webkit-user-select: none; user-select: none;
+        -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+      }
+      body { position: fixed; inset: 0; }
+      .stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+      .frame { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
+      /* A desktop browser: a portrait frame with the shape of a phone. */
+      .desktop .frame { height: min(100vh - 32px, 1280px); width: calc(min(100vh - 32px, 1280px) * 9 / 16); max-width: 100vw; border-radius: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+      canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+      .loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #16120f; }
+      .loading h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: 0.02em; }
+      .bar { width: 60%; max-width: 280px; height: 10px; border-radius: 5px; background: #3a2f27; overflow: hidden; }
+      .fill { width: 0%; height: 100%; background: #f2a541; transition: width 0.2s; }
+      .note { font-size: 13px; opacity: 0.7; text-align: center; padding: 0 24px; }
+      .error { color: #ffb4a8; opacity: 1; }
+      .banner { position: absolute; left: 0; right: 0; top: 0; z-index: 3; font-size: 13px; text-align: center; }
+      .banner div { padding: 8px; background: rgba(0, 0, 0, 0.75); }
+      .turn { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: #16120f; font-size: 18px; text-align: center; padding: 24px; }
+      @media (orientation: landscape) and (max-height: 500px) { .phone .turn { display: flex; } }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="frame" id="frame">
+        <canvas id="unity-canvas" tabindex="-1"></canvas>
+        <div class="loading" id="loading">
+          <h1>Cat in Box Runner</h1>
+          <div class="bar"><div class="fill" id="fill"></div></div>
+          <div class="note" id="note">Loading...</div>
+        </div>
+        <div class="banner" id="banner"></div>
+      </div>
+    </div>
+    <div class="turn">Turn your phone upright to play.</div>
+    <script>
+      var isPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+        || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+      document.body.className = isPhone ? "phone" : "desktop";
+
+      var canvas = document.getElementById("unity-canvas");
+      var note = document.getElementById("note");
+
+      // A message from the game (a warning stays 5 seconds) or an error that stays on the loading screen.
+      function showBanner(msg, type) {
+        if (type == "error") {
+          note.textContent = msg;
+          note.className = "note error";
+          document.getElementById("loading").style.display = "flex";
+          return;
+        }
+        var banner = document.getElementById("banner");
+        var div = document.createElement("div");
+        div.textContent = msg;
+        banner.appendChild(div);
+        setTimeout(function () { banner.removeChild(div); }, 5000);
+      }
+
+      // The picture size. A phone screen has 3 pixels for each point (iPhone): 2 is sharp and much cheaper to draw.
+      // "?dpr=1.5" in the address tries another value.
+      var asked = parseFloat(new URLSearchParams(location.search).get("dpr"));
+      var pixelRatio = asked > 0 ? asked : Math.min(window.devicePixelRatio || 1, 2);
+
+      // iOS: no pinch zoom and no double-tap zoom over the game.
+      document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+      document.addEventListener("dblclick", function (e) { e.preventDefault(); });
+      document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+
+      var buildUrl = "Build";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/b346c59f7e25919b0a92cf092eea51f7.data.unityweb",
+        frameworkUrl: buildUrl + "/3bb58753fbd9548e7847a5d16eb756c0.framework.js.unityweb",
+        codeUrl: buildUrl + "/c2f6d90b7d79aa18f5f1bb4173a4dd06.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "CatInBoxRunnerUnity",
+        productVersion: "0.1.0",
+        showBanner: showBanner,
+        devicePixelRatio: pixelRatio,
+        // The save of the game (Application.persistentDataPath) stays in the browser between visits.
+        autoSyncPersistentDataPath: true,
+      };
+
+      var script = document.createElement("script");
+      script.src = buildUrl + "/3c448b961466599d06225a39645b4dbe.loader.js";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          document.getElementById("fill").style.width = Math.round(100 * progress) + "%";
+          note.textContent = progress < 0.9 ? "Loading..." : "Starting...";
+        }).then(function () {
+          document.getElementById("loading").style.display = "none";
+          canvas.focus();
+        }).catch(function (message) {
+          showBanner(String(message), "error");
+        });
+      };
+      script.onerror = function () { showBanner("The game files did not load. Reload the page.", "error"); };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
