@@ -1,0 +1,10 @@
+{
+  "name": "Cat in Box Runner",
+  "short_name": "Cat Runner",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#16120f",
+  "theme_color": "#16120f"
+}
